@@ -70,8 +70,8 @@
 
             <div class="control-grupo">
                 <label for="fuerzaB">Campo (B):</label>
-                <input type="range" id="fuerzaB" min="1" max="5" step="1" value="1" oninput="actualizarValores()">
-                <span id="valFuerza">1</span>
+                <input type="range" id="fuerzaB" min="1" max="5" step="1" value="3" oninput="actualizarValores()">
+                <span id="valFuerza">3</span>
             </div>
 
             <div class="control-grupo">
@@ -333,7 +333,7 @@ const canvas = document.getElementById("lienzo");
 const ctx = canvas.getContext("2d");
 
 let radioEspira = 40;
-let B_fuerza = 1;
+let B_fuerza = 3;
 let poloNorteIzquierda = true;
 let incrementoPaso = 0.018;
 
@@ -358,41 +358,30 @@ let historialDatos = [];
 let contadorLecturas = 0;
 let ultimoRegistroT = 0;
 
-// --- CÁLCULO SIMÉTRICO DEL ESPECTRO MAGNÉTICO DEL IMÁN ---
-function campoLocalBase(x, y) {
-    let bx = 0;
-    let by = 0;
+// --- CAMPO DIPOLAR DE DOS POLOS INTERNOS (SIN ESTRANGULAMIENTO EN ESQUINAS) ---
+function campoDipoloPuro(x, y) {
     const halfW = imanAncho / 2;
-    const halfH = imanAlto / 2;
-    const muestras = 51;
-    const suavizado = 3;
+    const d = halfW * 0.80; // Posición interna de ambos centros polares
 
-    for (let i = 0; i < muestras; i++) {
-        const frac = (i / (muestras - 1)) * 2 - 1;
-        const py = frac * (halfH * 0.95);
+    const dxN = x + d;
+    const dyN = y;
+    const r2N = dxN * dxN + dyN * dyN;
+    const invR3N = 1 / (r2N * Math.sqrt(r2N) || 1);
 
-        // Polo Norte a la izquierda (-halfW)
-        const dxN = x - (-halfW);
-        const dyN = y - py;
-        const r2N = dxN * dxN + dyN * dyN + suavizado;
-        const invR3N = 1 / (r2N * Math.sqrt(r2N));
-        bx += dxN * invR3N;
-        by += dyN * invR3N;
+    const dxS = x - d;
+    const dyS = y;
+    const r2S = dxS * dxS + dyS * dyS;
+    const invR3S = 1 / (r2S * Math.sqrt(r2S) || 1);
 
-        // Polo Sur a la derecha (+halfW)
-        const dxS = x - halfW;
-        const dyS = y - py;
-        const r2S = dxS * dxS + dyS * dyS + suavizado;
-        const invR3S = 1 / (r2S * Math.sqrt(r2S));
-        bx -= dxS * invR3S;
-        by -= dyS * invR3S;
-    }
-    return { bx, by };
+    return {
+        bx: dxN * invR3N - dxS * invR3S,
+        by: dyN * invR3N - dyS * invR3S
+    };
 }
 
-function pasoRK4Local(x, y, dir, paso) {
+function pasoRK4Dipolo(x, y, dir, paso) {
     function unitario(px, py) {
-        const { bx, by } = campoLocalBase(px, py);
+        const { bx, by } = campoDipoloPuro(px, py);
         const mag = Math.hypot(bx, by) || 1;
         return { ux: (bx / mag) * dir, uy: (by / mag) * dir };
     }
@@ -406,26 +395,35 @@ function pasoRK4Local(x, y, dir, paso) {
     };
 }
 
-function generarEspectroIman() {
+function generarEspectroDipolo() {
     const halfW = imanAncho / 2;
     const halfH = imanAlto / 2;
-    const paso = 2.5;
+    const d = halfW * 0.80;
+    const paso = 2.0;
 
-    // 5 niveles de lazos cerrados simétricos
-    const alturasMedias = [32, 52, 76, 104, 134];
-    const lazosPorNivel = alturasMedias.map(dy0 => {
+    // 4 niveles de lazos cerrados amplios y redondeados (simétricos arriba y abajo)
+    const alturasApice = [46, 84, 122, 152];
+    const lazosPorNivel = alturasApice.map(dy0 => {
         const ramaDer = [{ x: 0, y: -dy0 }];
         let px = 0;
         let py = -dy0;
 
-        for (let s = 0; s < 500; s++) {
-            const sig = pasoRK4Local(px, py, 1, paso);
-            px = sig.x;
-            py = sig.y;
-            if (Math.abs(px) <= halfW && Math.abs(py) <= halfH) {
-                ramaDer.push({ x: halfW, y: py });
+        for (let s = 0; s < 650; s++) {
+            const sig = pasoRK4Dipolo(px, py, 1, paso);
+            // Intersección con borde superior del imán
+            if (py < -halfH && sig.y >= -halfH && Math.abs(sig.x) <= halfW) {
+                const t = (-halfH - py) / (sig.y - py);
+                ramaDer.push({ x: px + t * (sig.x - px), y: -halfH });
                 break;
             }
+            // Intersección con cara polar derecha
+            if (px > halfW && sig.x <= halfW && Math.abs(sig.y) <= halfH) {
+                const t = (halfW - px) / (sig.x - px);
+                ramaDer.push({ x: halfW, y: py + t * (sig.y - py) });
+                break;
+            }
+            px = sig.x;
+            py = sig.y;
             ramaDer.push({ x: px, y: py });
         }
 
@@ -435,22 +433,42 @@ function generarEspectroIman() {
         return [lazoSup, lazoInf];
     });
 
-    // Rayos frontales abiertos simétricos
-    const fraccionesCara = [0.22, 0.44, 0.64];
-    const rayosPorPar = fraccionesCara.map(f => {
-        const y0 = -f * halfH;
-        const rayoSupIzq = [{ x: -halfW, y: y0 }];
-        let px = -halfW - 1;
-        let py = y0;
+    // Abanico radial continuo que emerge de ambos polos (6 pares angulares)
+    const angulosAbanico = [0.24, 0.48, 0.72, 0.96, 1.18, 1.36]; // radianes sobre la horizontal
+    const longitudRayo = 185;
+    const rayosPorPar = angulosAbanico.map(ang => {
+        const theta = Math.PI - ang;
+        let px = -d + Math.cos(theta) * 2;
+        let py = -Math.sin(theta) * 2;
+        const rayoSupIzq = [];
+        let fuera = false;
         let dist = 0;
 
-        for (let s = 0; s < 200; s++) {
-            const sig = pasoRK4Local(px, py, 1, paso);
-            dist += Math.hypot(sig.x - px, sig.y - py);
+        for (let s = 0; s < 300; s++) {
+            const sig = pasoRK4Dipolo(px, py, 1, paso);
+            const estabaDentro = Math.abs(px) <= halfW && Math.abs(py) <= halfH;
+            const saleAhora = Math.abs(sig.x) > halfW || Math.abs(sig.y) > halfH;
+
+            if (!fuera && estabaDentro && saleAhora) {
+                // Calcular punto exacto en el contorno del imán
+                let t = 1;
+                if (sig.x < -halfW) t = Math.min(t, (-halfW - px) / (sig.x - px));
+                if (sig.y < -halfH) t = Math.min(t, (-halfH - py) / (sig.y - py));
+                const bx = px + t * (sig.x - px);
+                const by = py + t * (sig.y - py);
+                rayoSupIzq.push({ x: bx, y: by });
+                dist += Math.hypot(sig.x - bx, sig.y - by);
+                fuera = true;
+            } else if (fuera) {
+                dist += Math.hypot(sig.x - px, sig.y - py);
+            }
+
             px = sig.x;
             py = sig.y;
-            rayoSupIzq.push({ x: px, y: py });
-            if (dist >= 185) break;
+            if (fuera) {
+                rayoSupIzq.push({ x: px, y: py });
+                if (dist >= longitudRayo) break;
+            }
         }
 
         const rayoInfIzq = rayoSupIzq.map(p => ({ x: p.x, y: -p.y }));
@@ -459,16 +477,15 @@ function generarEspectroIman() {
         return [rayoSupIzq, rayoInfIzq, rayoSupDer, rayoInfDer];
     });
 
-    // Eje central horizontal
     const ejesCentrales = [
-        [{ x: -halfW, y: 0 }, { x: -halfW - 185, y: 0 }],
-        [{ x: halfW + 185, y: 0 }, { x: halfW, y: 0 }]
+        [{ x: -halfW, y: 0 }, { x: -halfW - longitudRayo, y: 0 }],
+        [{ x: halfW + longitudRayo, y: 0 }, { x: halfW, y: 0 }]
     ];
 
-    return { lazosPorNivel, rayosPorPar, ejesCentrales };
+    return { lazosPorNivel, rayosPorPar, ejesCentrales, longitudRayo };
 }
 
-const espectroIman = generarEspectroIman();
+const espectroIman = generarEspectroDipolo();
 
 function actualizarValores() {
     radioEspira = parseInt(document.getElementById("radioEspira").value);
@@ -643,20 +660,25 @@ function dibujarVoltimetro(cx, cy) {
     ctx.fillText("VOLTÍMETRO", cx - ctx.measureText("VOLTÍMETRO").width / 2, cy - 5);
 }
 
-function dibujarFlecha(x, y, angulo, color, tamano = 12) {
+function dibujarFlecha(x, y, angulo, color, tamano = 10, conBorde = false) {
     ctx.save();
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x - tamano * Math.cos(angulo - Math.PI / 5), y - tamano * Math.sin(angulo - Math.PI / 5));
-    ctx.lineTo(x - tamano * 0.55 * Math.cos(angulo), y - tamano * 0.55 * Math.sin(angulo));
-    ctx.lineTo(x - tamano * Math.cos(angulo + Math.PI / 5), y - tamano * Math.sin(angulo + Math.PI / 5));
+    ctx.lineTo(x - tamano * Math.cos(angulo - Math.PI / 6), y - tamano * Math.sin(angulo - Math.PI / 6));
+    ctx.lineTo(x - tamano * 0.62 * Math.cos(angulo), y - tamano * 0.62 * Math.sin(angulo));
+    ctx.lineTo(x - tamano * Math.cos(angulo + Math.PI / 6), y - tamano * Math.sin(angulo + Math.PI / 6));
     ctx.closePath();
     ctx.fill();
+    if (conBorde) {
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
     ctx.restore();
 }
 
-function dibujarFlechasEnCurva(puntos, fracciones, invertirSentido) {
+function dibujarFlechasEnPolilinea(puntos, fracciones, colorFlecha, invertirSentido) {
     const n = puntos.length;
     if (n < 5) return;
     for (const f of fracciones) {
@@ -665,21 +687,27 @@ function dibujarFlechasEnCurva(puntos, fracciones, invertirSentido) {
         const pB = puntos[idx + 1];
         let ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
         if (invertirSentido) ang += Math.PI;
-        dibujarFlecha(imanX + puntos[idx].x, imanY + puntos[idx].y, ang, "#0284c7", 8.5);
+        dibujarFlecha(imanX + puntos[idx].x, imanY + puntos[idx].y, ang, colorFlecha, 8.5, false);
     }
 }
 
 function dibujarLineasCampoCerradas() {
     const halfW = imanAncho / 2;
+    const xIzq = imanX - halfW;
+    const xDer = imanX + halfW;
     const invertirSentido = !poloNorteIzquierda;
-    const alphaLinea = 0.55 + B_fuerza * 0.05;
+    const colorLinea = "rgba(30, 136, 229, 0.72)";
+    const colorFlecha = "#1565c0";
 
     ctx.save();
     ctx.lineWidth = 1.5;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
 
-    // 1. Lazos cerrados simétricos en azul uniforme
-    ctx.strokeStyle = `rgba(14, 165, 233, ${alphaLinea})`;
-    for (let k = 0; k < B_fuerza; k++) {
+    // 1. Lazos dipolares cerrados amplios (2 a 4 niveles según Campo B)
+    ctx.strokeStyle = colorLinea;
+    const numLazos = B_fuerza >= 5 ? 4 : (B_fuerza >= 3 ? 3 : 2);
+    for (let k = 0; k < numLazos; k++) {
         const parLazos = espectroIman.lazosPorNivel[k];
         for (const puntos of parLazos) {
             ctx.beginPath();
@@ -689,22 +717,31 @@ function dibujarLineasCampoCerradas() {
             }
             ctx.stroke();
 
-            const fracs = k >= 2 ? [0.24, 0.50, 0.76] : [0.50];
-            dibujarFlechasEnCurva(puntos, fracs, invertirSentido);
+            dibujarFlechasEnPolilinea(puntos, [0.50], colorFlecha, invertirSentido);
         }
     }
 
-    // 2. Rayos frontales y eje central con desvanecimiento suave en los extremos
-    const alcanceExt = halfW + 185;
-    const gradFrontal = ctx.createLinearGradient(imanX - alcanceExt, 0, imanX + alcanceExt, 0);
-    gradFrontal.addColorStop(0.00, "rgba(14, 165, 233, 0)");
-    gradFrontal.addColorStop(0.20, `rgba(14, 165, 233, ${alphaLinea})`);
-    gradFrontal.addColorStop(0.80, `rgba(14, 165, 233, ${alphaLinea})`);
-    gradFrontal.addColorStop(1.00, "rgba(14, 165, 233, 0)");
-    ctx.strokeStyle = gradFrontal;
+    // 2. Abanico radial abierto con desvanecimiento suave en los extremos
+    const alcanceExt = halfW + espectroIman.longitudRayo;
+    const gradRayos = ctx.createRadialGradient(imanX, imanY, halfW, imanX, imanY, alcanceExt);
+    gradRayos.addColorStop(0.00, "rgba(30, 136, 229, 0.75)");
+    gradRayos.addColorStop(0.62, "rgba(30, 136, 229, 0.70)");
+    gradRayos.addColorStop(1.00, "rgba(30, 136, 229, 0)");
+    ctx.strokeStyle = gradRayos;
 
-    const numParesRayos = B_fuerza >= 5 ? 3 : (B_fuerza >= 3 ? 2 : 1);
-    for (let r = 0; r < numParesRayos; r++) {
+    // Eje central horizontal en ambos polos
+    for (const eje of espectroIman.ejesCentrales) {
+        ctx.beginPath();
+        ctx.moveTo(imanX + eje[0].x, imanY + eje[0].y);
+        ctx.lineTo(imanX + eje[1].x, imanY + eje[1].y);
+        ctx.stroke();
+    }
+    dibujarFlecha(xIzq - 92, imanY, poloNorteIzquierda ? Math.PI : 0, colorFlecha, 8.5, false);
+    dibujarFlecha(xDer + 92, imanY, poloNorteIzquierda ? Math.PI : 0, colorFlecha, 8.5, false);
+
+    // Pares angulares del abanico (de 2 pares en B=1 hasta 6 pares en B=5)
+    const numParesAbanico = B_fuerza + 1;
+    for (let r = 0; r < numParesAbanico; r++) {
         for (const puntos of espectroIman.rayosPorPar[r]) {
             ctx.beginPath();
             ctx.moveTo(imanX + puntos[0].x, imanY + puntos[0].y);
@@ -713,20 +750,10 @@ function dibujarLineasCampoCerradas() {
             }
             ctx.stroke();
 
-            dibujarFlechasEnCurva(puntos, [0.38], invertirSentido);
+            // Flecha ubicada a distancia uniforme de cada polo
+            const fracFlecha = puntos[0].x < 0 ? 0.50 : 0.50;
+            dibujarFlechasEnPolilinea(puntos, [fracFlecha], colorFlecha, invertirSentido);
         }
-    }
-
-    // Eje central horizontal en ambos polos
-    for (const eje of espectroIman.ejesCentrales) {
-        ctx.beginPath();
-        ctx.moveTo(imanX + eje[0].x, imanY + eje[0].y);
-        ctx.lineTo(imanX + eje[1].x, imanY + eje[1].y);
-        ctx.stroke();
-
-        const midX = imanX + (eje[0].x + eje[1].x) * 0.45;
-        const angEje = poloNorteIzquierda ? Math.PI : 0;
-        dibujarFlecha(midX, imanY, angEje, "#0284c7", 8.5);
     }
 
     ctx.restore();
@@ -763,14 +790,14 @@ function dibujarEspiraConAbertura() {
 
     ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(centroX, imanY, 12, radioEspira, 0, Math.PI * 0.5 + aberturaAngulo, Math.PI * 1.5); ctx.stroke();
-    if (Math.abs(vEvaluacion) > 0.15) dibujarFlecha(centroX - 12, imanY, sentidoI > 0 ? -Math.PI / 2 : Math.PI / 2, "#00e676", 13);
+    if (Math.abs(vEvaluacion) > 0.15) dibujarFlecha(centroX - 12, imanY, sentidoI > 0 ? -Math.PI / 2 : Math.PI / 2, "#00e676", 13, true);
 
     dibujarIman();
 
     ctx.strokeStyle = "#000"; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.ellipse(centroX, imanY, 12, radioEspira, 0, Math.PI * 1.5, Math.PI * 2.5 - aberturaAngulo); ctx.stroke();
     if (Math.abs(vEvaluacion) > 0.15) {
-        dibujarFlecha(centroX + 12, imanY, sentidoI > 0 ? Math.PI / 2 : -Math.PI / 2, "#00e676", 14);
+        dibujarFlecha(centroX + 12, imanY, sentidoI > 0 ? Math.PI / 2 : -Math.PI / 2, "#00e676", 14, true);
         ctx.fillStyle = "#00e676"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.font = "bold italic 22px Times New Roman";
         ctx.fillText("I", centroX + 22, imanY + 6); ctx.strokeText("I", centroX + 22, imanY + 6);
     }
