@@ -318,11 +318,13 @@ function dibujarPila() {
 }
 
 function dibujarFlechaPila(x, y, angulo, color) {
+    ctxPila.save();
     ctxPila.fillStyle = color; ctxPila.strokeStyle = "#000"; ctxPila.lineWidth = 1;
     ctxPila.beginPath(); ctxPila.moveTo(x, y);
     ctxPila.lineTo(x - 12 * Math.cos(angulo - Math.PI / 5), y - 12 * Math.sin(angulo - Math.PI / 5));
     ctxPila.lineTo(x - 12 * Math.cos(angulo + Math.PI / 5), y - 12 * Math.sin(angulo + Math.PI / 5));
     ctxPila.closePath(); ctxPila.fill(); ctxPila.stroke();
+    ctxPila.restore();
 }
 
 
@@ -409,8 +411,8 @@ function generarEspectroIman() {
     const halfH = imanAlto / 2;
     const paso = 2.5;
 
-    // 5 niveles de lazos cerrados (del más interno al más externo, siempre dentro del lienzo)
-    const alturasMedias = [34, 56, 82, 112, 142];
+    // 5 niveles de lazos cerrados simétricos
+    const alturasMedias = [32, 52, 76, 104, 134];
     const lazosPorNivel = alturasMedias.map(dy0 => {
         const ramaDer = [{ x: 0, y: -dy0 }];
         let px = 0;
@@ -433,7 +435,7 @@ function generarEspectroIman() {
         return [lazoSup, lazoInf];
     });
 
-    // Rayos frontales abiertos simétricos (ordenados en el sentido físico N izq -> S der)
+    // Rayos frontales abiertos simétricos
     const fraccionesCara = [0.22, 0.44, 0.64];
     const rayosPorPar = fraccionesCara.map(f => {
         const y0 = -f * halfH;
@@ -448,7 +450,7 @@ function generarEspectroIman() {
             px = sig.x;
             py = sig.y;
             rayoSupIzq.push({ x: px, y: py });
-            if (dist >= 175) break;
+            if (dist >= 185) break;
         }
 
         const rayoInfIzq = rayoSupIzq.map(p => ({ x: p.x, y: -p.y }));
@@ -459,8 +461,8 @@ function generarEspectroIman() {
 
     // Eje central horizontal
     const ejesCentrales = [
-        [{ x: -halfW, y: 0 }, { x: -halfW - 175, y: 0 }],
-        [{ x: halfW + 175, y: 0 }, { x: halfW, y: 0 }]
+        [{ x: -halfW, y: 0 }, { x: -halfW - 185, y: 0 }],
+        [{ x: halfW + 185, y: 0 }, { x: halfW, y: 0 }]
     ];
 
     return { lazosPorNivel, rayosPorPar, ejesCentrales };
@@ -642,11 +644,16 @@ function dibujarVoltimetro(cx, cy) {
 }
 
 function dibujarFlecha(x, y, angulo, color, tamano = 12) {
-    ctx.fillStyle = color; ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
     ctx.lineTo(x - tamano * Math.cos(angulo - Math.PI / 5), y - tamano * Math.sin(angulo - Math.PI / 5));
+    ctx.lineTo(x - tamano * 0.55 * Math.cos(angulo), y - tamano * 0.55 * Math.sin(angulo));
     ctx.lineTo(x - tamano * Math.cos(angulo + Math.PI / 5), y - tamano * Math.sin(angulo + Math.PI / 5));
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 }
 
 function dibujarFlechasEnCurva(puntos, fracciones, invertirSentido) {
@@ -658,20 +665,20 @@ function dibujarFlechasEnCurva(puntos, fracciones, invertirSentido) {
         const pB = puntos[idx + 1];
         let ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
         if (invertirSentido) ang += Math.PI;
-        dibujarFlecha(imanX + puntos[idx].x, imanY + puntos[idx].y, ang, "#0077cc", 8.5);
+        dibujarFlecha(imanX + puntos[idx].x, imanY + puntos[idx].y, ang, "#0284c7", 8.5);
     }
 }
 
 function dibujarLineasCampoCerradas() {
     const halfW = imanAncho / 2;
     const invertirSentido = !poloNorteIzquierda;
-    const alphaLinea = 0.42 + B_fuerza * 0.05;
+    const alphaLinea = 0.55 + B_fuerza * 0.05;
 
     ctx.save();
-    ctx.lineWidth = 1.45;
+    ctx.lineWidth = 1.5;
 
-    // 1. Lazos cerrados simétricos según el nivel de B_fuerza (1 a 5)
-    ctx.strokeStyle = `rgba(0, 119, 204, ${alphaLinea})`;
+    // 1. Lazos cerrados simétricos en azul uniforme
+    ctx.strokeStyle = `rgba(14, 165, 233, ${alphaLinea})`;
     for (let k = 0; k < B_fuerza; k++) {
         const parLazos = espectroIman.lazosPorNivel[k];
         for (const puntos of parLazos) {
@@ -682,22 +689,20 @@ function dibujarLineasCampoCerradas() {
             }
             ctx.stroke();
 
-            // Flechas simétricas en el ápice central y flancos
             const fracs = k >= 2 ? [0.24, 0.50, 0.76] : [0.50];
             dibujarFlechasEnCurva(puntos, fracs, invertirSentido);
         }
     }
 
     // 2. Rayos frontales y eje central con desvanecimiento suave en los extremos
-    const alcanceExt = halfW + 175;
+    const alcanceExt = halfW + 185;
     const gradFrontal = ctx.createLinearGradient(imanX - alcanceExt, 0, imanX + alcanceExt, 0);
-    gradFrontal.addColorStop(0.00, "rgba(0, 119, 204, 0)");
-    gradFrontal.addColorStop(0.20, `rgba(0, 119, 204, ${alphaLinea})`);
-    gradFrontal.addColorStop(0.80, `rgba(0, 119, 204, ${alphaLinea})`);
-    gradFrontal.addColorStop(1.00, "rgba(0, 119, 204, 0)");
+    gradFrontal.addColorStop(0.00, "rgba(14, 165, 233, 0)");
+    gradFrontal.addColorStop(0.20, `rgba(14, 165, 233, ${alphaLinea})`);
+    gradFrontal.addColorStop(0.80, `rgba(14, 165, 233, ${alphaLinea})`);
+    gradFrontal.addColorStop(1.00, "rgba(14, 165, 233, 0)");
     ctx.strokeStyle = gradFrontal;
 
-    // Cantidad de pares de rayos frontales según B_fuerza
     const numParesRayos = B_fuerza >= 5 ? 3 : (B_fuerza >= 3 ? 2 : 1);
     for (let r = 0; r < numParesRayos; r++) {
         for (const puntos of espectroIman.rayosPorPar[r]) {
@@ -721,7 +726,7 @@ function dibujarLineasCampoCerradas() {
 
         const midX = imanX + (eje[0].x + eje[1].x) * 0.45;
         const angEje = poloNorteIzquierda ? Math.PI : 0;
-        dibujarFlecha(midX, imanY, angEje, "#0077cc", 8.5);
+        dibujarFlecha(midX, imanY, angEje, "#0284c7", 8.5);
     }
 
     ctx.restore();
