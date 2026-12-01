@@ -159,44 +159,38 @@ function alternarInterruptor() {
 function dibujarPila() {
     ctxPila.clearRect(0, 0, canvasPila.width, canvasPila.height);
 
-    // Coordenadas de la Malla Rectangular Principal del Circuito
     let xIzquierda = 200;
     let xDerecha = 600;
     let yArriba = 220;
     let yAbajo = 350;
 
-    // 1. CONDUCTORES / CABLES (Trazado continuo de cobre)
-    ctxPila.strokeStyle = "#b87333"; // Color Cobre
+    // 1. CONDUCTORES / CABLES
+    ctxPila.strokeStyle = "#b87333";
     ctxPila.lineWidth = 5;
     ctxPila.lineCap = "round";
     ctxPila.lineJoin = "round";
 
-    // Tramo Inferior (conectado a la pila)
     ctxPila.beginPath();
     ctxPila.moveTo(xIzquierda, yAbajo);
-    ctxPila.lineTo(330, yAbajo); // Cable a borne negativo
-    ctxPila.moveTo(470, yAbajo); // Cable desde borne positivo
+    ctxPila.lineTo(330, yAbajo);
+    ctxPila.moveTo(470, yAbajo);
     ctxPila.lineTo(xDerecha, yAbajo);
     
-    // Tramos Laterales Verticual
-    ctxPila.lineTo(xDerecha, yArriba); // Lateral Derecho
+    ctxPila.lineTo(xDerecha, yArriba);
     ctxPila.moveTo(xIzquierda, yAbajo);
-    ctxPila.lineTo(xIzquierda, yArriba); // Lateral Izquierdo
+    ctxPila.lineTo(xIzquierda, yArriba);
 
-    // Tramo Superior
-    ctxPila.lineTo(360, yArriba); // Hacia la lámpara (izquierda)
-    ctxPila.moveTo(440, yArriba); // Desde la lámpara
-    ctxPila.lineTo(520, yArriba); // Hacia el interruptor
+    ctxPila.lineTo(360, yArriba);
+    ctxPila.moveTo(440, yArriba);
+    ctxPila.lineTo(520, yArriba);
     ctxPila.stroke();
 
-    // 2. INTERRUPTOR DE CUCHILLA (Ubicado en la rama superior derecha)
+    // 2. INTERRUPTOR DE CUCHILLA
     let intX = 520;
-    // Bornes
     ctxPila.fillStyle = "#d4af37";
     ctxPila.beginPath(); ctxPila.arc(intX, yArriba, 6, 0, Math.PI * 2); ctxPila.fill();
     ctxPila.beginPath(); ctxPila.arc(intX + 50, yArriba, 6, 0, Math.PI * 2); ctxPila.fill();
 
-    // Palanca/Cuchilla
     ctxPila.strokeStyle = "#333";
     ctxPila.lineWidth = 4;
     ctxPila.beginPath();
@@ -204,11 +198,10 @@ function dibujarPila() {
     if (circuitoCerrado) {
         ctxPila.lineTo(intX + 50, yArriba);
     } else {
-        ctxPila.lineTo(intX + 42, yArriba - 30); // Posición Abierta
+        ctxPila.lineTo(intX + 42, yArriba - 30);
     }
     ctxPila.stroke();
 
-    // Conexión del cable desde interruptor a la esquina derecha
     ctxPila.strokeStyle = "#b87333";
     ctxPila.lineWidth = 5;
     ctxPila.beginPath();
@@ -216,37 +209,32 @@ function dibujarPila() {
     ctxPila.lineTo(xDerecha, yArriba);
     ctxPila.stroke();
 
-    // 3. FUENTE QUÍMICA (PILAMETÁLICA ESTÁNDAR - Abajo al Centro)
+    // 3. FUENTE QUÍMICA (PILA)
     let pilaX = 330, pilaY = yAbajo - 20, pilaW = 140, pilaH = 40;
     
-    // Cuerpo de la Pila (Negro)
     ctxPila.fillStyle = "#2c3e50";
     ctxPila.fillRect(pilaX, pilaY, pilaW - 25, pilaH);
     ctxPila.strokeStyle = "#000"; ctxPila.lineWidth = 1.5;
     ctxPila.strokeRect(pilaX, pilaY, pilaW - 25, pilaH);
 
-    // Franja Positiva (Roja/Dorada)
     ctxPila.fillStyle = "#e74c3c";
     ctxPila.fillRect(pilaX + pilaW - 25, pilaY, 25, pilaH);
     ctxPila.strokeRect(pilaX + pilaW - 25, pilaY, 25, pilaH);
 
-    // Borne Positivo (+ Saliente)
     ctxPila.fillStyle = "#bdc3c7";
     ctxPila.fillRect(pilaX + pilaW, pilaY + 12, 8, 16);
     ctxPila.strokeRect(pilaX + pilaW, pilaY + 12, 8, 16);
 
-    // Textos de Polos en la Pila
     ctxPila.fillStyle = "#fff"; ctxPila.font = "bold 16px Arial";
     ctxPila.fillText("-", pilaX + 15, pilaY + 25);
     ctxPila.fillText("+", pilaX + pilaW - 18, pilaY + 25);
     ctxPila.fillStyle = "#fff"; ctxPila.font = "bold 12px Arial";
     ctxPila.fillText("PILA", pilaX + 45, pilaY + 25);
 
-    // 4. LÁMPARA (AMPOLLETA TRADICIONAL - En la rama superior)
+    // 4. LÁMPARA
     let lamparaX = 400, lamparaY = yArriba;
     let brillo = circuitoCerrado ? (vPila / 12) : 0;
 
-    // Resplandor si está encendida
     if (brillo > 0) {
         let grad = ctxPila.createRadialGradient(lamparaX, lamparaY - 15, 10, lamparaX, lamparaY - 15, 55 + brillo * 20);
         grad.addColorStop(0, `rgba(255, 235, 59, ${0.8 * brillo})`);
@@ -255,20 +243,17 @@ function dibujarPila() {
         ctxPila.beginPath(); ctxPila.arc(lamparaX, lamparaY - 15, 55 + brillo * 20, 0, Math.PI * 2); ctxPila.fill();
     }
 
-    // Rosca / Socket de la ampolleta
     ctxPila.fillStyle = "#7f8c8d";
     ctxPila.fillRect(lamparaX - 12, lamparaY - 8, 24, 16);
     ctxPila.strokeStyle = "#333"; ctxPila.lineWidth = 1;
     ctxPila.strokeRect(lamparaX - 12, lamparaY - 8, 24, 16);
 
-    // Cristal de la ampolleta
     ctxPila.beginPath();
     ctxPila.arc(lamparaX, lamparaY - 22, 20, 0, Math.PI * 2);
     ctxPila.fillStyle = brillo > 0 ? `rgba(255, 241, 118, ${0.5 + brillo * 0.5})` : "rgba(236, 240, 241, 0.6)";
     ctxPila.fill();
     ctxPila.strokeStyle = "#333"; ctxPila.lineWidth = 1.5; ctxPila.stroke();
 
-    // Filamento interior
     ctxPila.beginPath();
     ctxPila.moveTo(lamparaX - 7, lamparaY - 10);
     ctxPila.lineTo(lamparaX - 3, lamparaY - 26);
@@ -281,26 +266,22 @@ function dibujarPila() {
     // 5. CABLES DE PRUEBA Y VOLTÍMETRO EN PARALELO
     let cx = 170, cy = 80;
     
-    // Cable de Prueba Rojo (al polo positivo de la pila)
     ctxPila.strokeStyle = "#e74c3c"; ctxPila.lineWidth = 2.5; ctxPila.setLineDash([4, 4]);
     ctxPila.beginPath();
     ctxPila.moveTo(cx + 40, cy + 50);
     ctxPila.bezierCurveTo(cx + 60, cy + 180, 460, 250, 475, yAbajo);
     ctxPila.stroke();
 
-    // Cable de Prueba Negro (al polo negativo de la pila)
     ctxPila.strokeStyle = "#2c3e50"; ctxPila.lineWidth = 2.5;
     ctxPila.beginPath();
     ctxPila.moveTo(cx - 40, cy + 50);
     ctxPila.bezierCurveTo(cx - 60, cy + 180, 280, 250, 325, yAbajo);
     ctxPila.stroke();
-    ctxPila.setLineDash([]); // Restaurar línea sólida
+    ctxPila.setLineDash([]);
 
-    // Carcasa del Voltímetro
     ctxPila.fillStyle = "#343a40"; ctxPila.fillRect(cx - 75, cy - 65, 150, 125); ctxPila.strokeRect(cx - 75, cy - 65, 150, 125);
     ctxPila.fillStyle = "#f8f9fa"; ctxPila.fillRect(cx - 65, cy - 55, 130, 65); ctxPila.strokeRect(cx - 65, cy - 55, 130, 65);
 
-    // Escala analógica (0V a 12V DC)
     ctxPila.beginPath(); ctxPila.arc(cx, cy, 48, Math.PI * 1.2, Math.PI * 1.8); ctxPila.strokeStyle = "#000"; ctxPila.lineWidth = 1; ctxPila.stroke();
     const lecturasPila = [0, 3, 6, 9, 12];
     lecturasPila.forEach(val => {
@@ -317,7 +298,6 @@ function dibujarPila() {
     ctxPila.lineTo(cx + Math.cos(angAguja) * 44, cy + Math.sin(angAguja) * 44);
     ctxPila.strokeStyle = "#e74c3c"; ctxPila.lineWidth = 2.5; ctxPila.stroke();
 
-    // Pantalla digital del voltímetro
     ctxPila.fillStyle = "#000"; ctxPila.fillRect(cx - 35, cy + 18, 70, 20);
     ctxPila.fillStyle = "#00ff00"; ctxPila.font = "bold 13px 'Courier New', monospace";
     let textoVP = vMedidoPila.toFixed(1) + " V";
@@ -375,6 +355,118 @@ let tAuto = 0;
 let historialDatos = [];
 let contadorLecturas = 0;
 let ultimoRegistroT = 0;
+
+// --- CÁLCULO SIMÉTRICO DEL ESPECTRO MAGNÉTICO DEL IMÁN ---
+function campoLocalBase(x, y) {
+    let bx = 0;
+    let by = 0;
+    const halfW = imanAncho / 2;
+    const halfH = imanAlto / 2;
+    const muestras = 51;
+    const suavizado = 3;
+
+    for (let i = 0; i < muestras; i++) {
+        const frac = (i / (muestras - 1)) * 2 - 1;
+        const py = frac * (halfH * 0.95);
+
+        // Polo Norte a la izquierda (-halfW)
+        const dxN = x - (-halfW);
+        const dyN = y - py;
+        const r2N = dxN * dxN + dyN * dyN + suavizado;
+        const invR3N = 1 / (r2N * Math.sqrt(r2N));
+        bx += dxN * invR3N;
+        by += dyN * invR3N;
+
+        // Polo Sur a la derecha (+halfW)
+        const dxS = x - halfW;
+        const dyS = y - py;
+        const r2S = dxS * dxS + dyS * dyS + suavizado;
+        const invR3S = 1 / (r2S * Math.sqrt(r2S));
+        bx -= dxS * invR3S;
+        by -= dyS * invR3S;
+    }
+    return { bx, by };
+}
+
+function pasoRK4Local(x, y, dir, paso) {
+    function unitario(px, py) {
+        const { bx, by } = campoLocalBase(px, py);
+        const mag = Math.hypot(bx, by) || 1;
+        return { ux: (bx / mag) * dir, uy: (by / mag) * dir };
+    }
+    const k1 = unitario(x, y);
+    const k2 = unitario(x + 0.5 * paso * k1.ux, y + 0.5 * paso * k1.uy);
+    const k3 = unitario(x + 0.5 * paso * k2.ux, y + 0.5 * paso * k2.uy);
+    const k4 = unitario(x + paso * k3.ux, y + paso * k3.uy);
+    return {
+        x: x + (paso / 6) * (k1.ux + 2 * k2.ux + 2 * k3.ux + k4.ux),
+        y: y + (paso / 6) * (k1.uy + 2 * k2.uy + 2 * k3.uy + k4.uy)
+    };
+}
+
+function generarEspectroIman() {
+    const halfW = imanAncho / 2;
+    const halfH = imanAlto / 2;
+    const paso = 2.5;
+
+    // 5 niveles de lazos cerrados (del más interno al más externo, siempre dentro del lienzo)
+    const alturasMedias = [34, 56, 82, 112, 142];
+    const lazosPorNivel = alturasMedias.map(dy0 => {
+        const ramaDer = [{ x: 0, y: -dy0 }];
+        let px = 0;
+        let py = -dy0;
+
+        for (let s = 0; s < 500; s++) {
+            const sig = pasoRK4Local(px, py, 1, paso);
+            px = sig.x;
+            py = sig.y;
+            if (Math.abs(px) <= halfW && Math.abs(py) <= halfH) {
+                ramaDer.push({ x: halfW, y: py });
+                break;
+            }
+            ramaDer.push({ x: px, y: py });
+        }
+
+        const ramaIzq = ramaDer.slice(1).reverse().map(p => ({ x: -p.x, y: p.y }));
+        const lazoSup = [...ramaIzq, ...ramaDer];
+        const lazoInf = lazoSup.map(p => ({ x: p.x, y: -p.y }));
+        return [lazoSup, lazoInf];
+    });
+
+    // Rayos frontales abiertos simétricos (ordenados en el sentido físico N izq -> S der)
+    const fraccionesCara = [0.22, 0.44, 0.64];
+    const rayosPorPar = fraccionesCara.map(f => {
+        const y0 = -f * halfH;
+        const rayoSupIzq = [{ x: -halfW, y: y0 }];
+        let px = -halfW - 1;
+        let py = y0;
+        let dist = 0;
+
+        for (let s = 0; s < 200; s++) {
+            const sig = pasoRK4Local(px, py, 1, paso);
+            dist += Math.hypot(sig.x - px, sig.y - py);
+            px = sig.x;
+            py = sig.y;
+            rayoSupIzq.push({ x: px, y: py });
+            if (dist >= 175) break;
+        }
+
+        const rayoInfIzq = rayoSupIzq.map(p => ({ x: p.x, y: -p.y }));
+        const rayoSupDer = [...rayoSupIzq].reverse().map(p => ({ x: -p.x, y: p.y }));
+        const rayoInfDer = [...rayoInfIzq].reverse().map(p => ({ x: -p.x, y: p.y }));
+        return [rayoSupIzq, rayoInfIzq, rayoSupDer, rayoInfDer];
+    });
+
+    // Eje central horizontal
+    const ejesCentrales = [
+        [{ x: -halfW, y: 0 }, { x: -halfW - 175, y: 0 }],
+        [{ x: halfW + 175, y: 0 }, { x: halfW, y: 0 }]
+    ];
+
+    return { lazosPorNivel, rayosPorPar, ejesCentrales };
+}
+
+const espectroIman = generarEspectroIman();
 
 function actualizarValores() {
     radioEspira = parseInt(document.getElementById("radioEspira").value);
@@ -557,25 +649,82 @@ function dibujarFlecha(x, y, angulo, color, tamano = 12) {
     ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 
-function dibujarLineasCampoCerradas() {
-    let halfW = imanAncho / 2;
-    let posNorteX = poloNorteIzquierda ? (imanX - halfW) : (imanX + halfW);
-    let posSurX   = poloNorteIzquierda ? (imanX + halfW) : (imanX - halfW);
-
-    ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(0, 119, 204, 0.45)";
-    for (let k = 1; k <= B_fuerza; k++) {
-        let h = 25 + k * 22;
-        ctx.beginPath(); ctx.moveTo(posNorteX, imanY - 5);
-        ctx.bezierCurveTo(posNorteX - 50, imanY - h * 1.3, posSurX + 50, imanY - h * 1.3, posSurX, imanY - 5);
-        ctx.stroke();
-        let midX = (posNorteX + posSurX) / 2;
-        dibujarFlecha(midX, imanY - h * 0.95, poloNorteIzquierda ? 0 : Math.PI, "#0077cc", 9);
-
-        ctx.beginPath(); ctx.moveTo(posNorteX, imanY + 5);
-        ctx.bezierCurveTo(posNorteX - 50, imanY + h * 1.3, posSurX + 50, imanY + h * 1.3, posSurX, imanY + 5);
-        ctx.stroke();
-        dibujarFlecha(midX, imanY + h * 0.95, poloNorteIzquierda ? 0 : Math.PI, "#0077cc", 9);
+function dibujarFlechasEnCurva(puntos, fracciones, invertirSentido) {
+    const n = puntos.length;
+    if (n < 5) return;
+    for (const f of fracciones) {
+        const idx = Math.min(n - 2, Math.max(1, Math.floor(f * (n - 1))));
+        const pA = puntos[idx - 1];
+        const pB = puntos[idx + 1];
+        let ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+        if (invertirSentido) ang += Math.PI;
+        dibujarFlecha(imanX + puntos[idx].x, imanY + puntos[idx].y, ang, "#0077cc", 8.5);
     }
+}
+
+function dibujarLineasCampoCerradas() {
+    const halfW = imanAncho / 2;
+    const invertirSentido = !poloNorteIzquierda;
+    const alphaLinea = 0.42 + B_fuerza * 0.05;
+
+    ctx.save();
+    ctx.lineWidth = 1.45;
+
+    // 1. Lazos cerrados simétricos según el nivel de B_fuerza (1 a 5)
+    ctx.strokeStyle = `rgba(0, 119, 204, ${alphaLinea})`;
+    for (let k = 0; k < B_fuerza; k++) {
+        const parLazos = espectroIman.lazosPorNivel[k];
+        for (const puntos of parLazos) {
+            ctx.beginPath();
+            ctx.moveTo(imanX + puntos[0].x, imanY + puntos[0].y);
+            for (let i = 1; i < puntos.length; i++) {
+                ctx.lineTo(imanX + puntos[i].x, imanY + puntos[i].y);
+            }
+            ctx.stroke();
+
+            // Flechas simétricas en el ápice central y flancos
+            const fracs = k >= 2 ? [0.24, 0.50, 0.76] : [0.50];
+            dibujarFlechasEnCurva(puntos, fracs, invertirSentido);
+        }
+    }
+
+    // 2. Rayos frontales y eje central con desvanecimiento suave en los extremos
+    const alcanceExt = halfW + 175;
+    const gradFrontal = ctx.createLinearGradient(imanX - alcanceExt, 0, imanX + alcanceExt, 0);
+    gradFrontal.addColorStop(0.00, "rgba(0, 119, 204, 0)");
+    gradFrontal.addColorStop(0.20, `rgba(0, 119, 204, ${alphaLinea})`);
+    gradFrontal.addColorStop(0.80, `rgba(0, 119, 204, ${alphaLinea})`);
+    gradFrontal.addColorStop(1.00, "rgba(0, 119, 204, 0)");
+    ctx.strokeStyle = gradFrontal;
+
+    // Cantidad de pares de rayos frontales según B_fuerza
+    const numParesRayos = B_fuerza >= 5 ? 3 : (B_fuerza >= 3 ? 2 : 1);
+    for (let r = 0; r < numParesRayos; r++) {
+        for (const puntos of espectroIman.rayosPorPar[r]) {
+            ctx.beginPath();
+            ctx.moveTo(imanX + puntos[0].x, imanY + puntos[0].y);
+            for (let i = 1; i < puntos.length; i++) {
+                ctx.lineTo(imanX + puntos[i].x, imanY + puntos[i].y);
+            }
+            ctx.stroke();
+
+            dibujarFlechasEnCurva(puntos, [0.38], invertirSentido);
+        }
+    }
+
+    // Eje central horizontal en ambos polos
+    for (const eje of espectroIman.ejesCentrales) {
+        ctx.beginPath();
+        ctx.moveTo(imanX + eje[0].x, imanY + eje[0].y);
+        ctx.lineTo(imanX + eje[1].x, imanY + eje[1].y);
+        ctx.stroke();
+
+        const midX = imanX + (eje[0].x + eje[1].x) * 0.45;
+        const angEje = poloNorteIzquierda ? Math.PI : 0;
+        dibujarFlecha(midX, imanY, angEje, "#0077cc", 8.5);
+    }
+
+    ctx.restore();
 }
 
 function dibujarIman() {
